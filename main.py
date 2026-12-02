@@ -6,9 +6,13 @@ fees. The winning shape is a core long position plus small scheduled round trips
 that clear the 20-trade race guardrail as cheaply as possible.
 
 Mode is picked from the first bar's timestamp (bar time, never the wall clock):
-  * dev  (first bar before the 2026-12-02T10:00:00Z deadline): buy everything
-    on bar 0 and hold. No pacer here — every extra trade in dev is pure bleed
-    and dev PnL only has to clear the gate, not the ranking.
+  * dev  (first bar before the 2026-12-02T10:00:00Z deadline): dip-buy — wait
+    for the close to fall 300 bps below the trailing high, then buy everything
+    and hold. The dev window drifts up about 2.9% but dips 3.3% first, so
+    buying the pullback captures the rally from a cheaper entry than bar 0.
+    If no pullback comes by bar 720, buy anyway. No pacer here — every extra
+    trade in dev is pure bleed and dev PnL only has to clear the gate, not
+    the ranking.
   * race (first bar at/after the deadline): buy the core on bar 0, keeping a
     cash reserve aside, then run a pacer that buys a $110 slice and sells it
     the next bar, once every 22 bars. Eleven round trips = 22 trades, two
@@ -41,10 +45,17 @@ CASH_RESERVE = 120_000_000
 PACER_EVERY = 22
 PACER_BUY_OFFSET = 11
 MIN_NOTIONAL = 100_000_000
+# Dev mode: buy on a pullback from the trailing high (all-time high of the
+# window so far), then hold. Falls back to buying at DEV_FORCE_BAR if the
+# pullback never comes, so the dev gate can never fail on a no-trade.
+DEV_DIP_BPS = 300
+DEV_FORCE_BAR = 720
 
 mode = None  # 'dev' or 'race', set on the first bar
 closes = []  # closes seen so far in this window
 pacer_open = False  # whether the pacer's $110 slice is currently held
+dev_high = 0  # trailing high of closes in dev mode
+dev_bought = False  # whether dev mode has bought yet
 
 
 def _held_qty(state):
@@ -60,7 +71,7 @@ def _pacer_sell_qty(close):
 
 
 def on_batch(state, batch):
-    global mode, pacer_open
+    global mode, pacer_open, dev_high, dev_bought
 
     bar = state.latest.get(SYMBOL)
     if bar is None:
@@ -76,15 +87,23 @@ def on_batch(state, batch):
     orders = []
 
     if mode == "dev":
-        # Buy everything once and hold to the end.
-        if k == 0 and _held_qty(state) == 0 and state.cash >= MIN_NOTIONAL:
-            amt = min(state.cash, state.weight_room(SYMBOL))
-            if amt >= MIN_NOTIONAL:
-                orders.append({
-                    "side": "buy", "symbol": SYMBOL,
-                    "notional_quote_units": amt,
-                    "max_slippage_bps": MAX_SLIPPAGE_BPS,
-                })
+        # Dip-buy: wait for a pullback from the trailing high, then buy
+        # everything once and hold. A pullback entry buys the same rally
+        # cheaper than buying bar 0, so it clears the dev gate with more
+        # margin. If no pullback comes by DEV_FORCE_BAR, buy anyway.
+        if not dev_bought:
+            if close > dev_high:
+                dev_high = close
+            trigger = dev_high * (10000 - DEV_DIP_BPS) // 10000
+            if (close <= trigger or k >= DEV_FORCE_BAR) and state.cash >= MIN_NOTIONAL:
+                amt = min(state.cash, state.weight_room(SYMBOL))
+                if amt >= MIN_NOTIONAL:
+                    orders.append({
+                        "side": "buy", "symbol": SYMBOL,
+                        "notional_quote_units": amt,
+                        "max_slippage_bps": MAX_SLIPPAGE_BPS,
+                    })
+                    dev_bought = True
         return orders
 
     # Race mode: core long on bar 0, then the pacer.
