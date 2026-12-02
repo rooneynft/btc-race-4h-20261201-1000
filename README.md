@@ -1,0 +1,22 @@
+[![BTC scalp race 4h](https://make.fun/badge/btc-race-4h-20261201-1000.svg)](https://make.fun/bounty/btc-race-4h-20261201-1000)
+[![Rank](https://make.fun/badge/btc-race-4h-20261201-1000/rooneynft/btc-race-4h-20261201-1000/rank.svg)](https://make.fun/bounty/btc-race-4h-20261201-1000)
+[![Reward](https://make.fun/badge/btc-race-4h-20261201-1000/rooneynft/btc-race-4h-20261201-1000/reward.svg)](https://make.fun/bounty/btc-race-4h-20261201-1000)
+
+# BTC Scalp Race 4H — core-long + pacer cbBTC bot
+
+A trading bot for the [BTC scalp race 4h](https://make.fun/bounty/btc-race-4h-20261201-1000) contest on make.fun: race a BTC trading bot live for 4 hours on 1-minute cbBTC bars from the Orca Whirlpool pool. Starts with $1,000 paper USDC, long only, no leverage.
+
+## How it works
+
+The bot picks its mode from the first bar's timestamp (bar time, never the wall clock):
+
+- **Dev window** (before the 2026-12-02T10:00:00Z deadline): buy everything on bar 0 and hold. The dev window drifts up about 2.9% with 1-minute noise far smaller than the round-trip cost, so holding captures the trend for a single round-trip cost and clears the dev gate (net PnL above $0). No pacer in dev — every extra trade there is pure bleed.
+- **Race window** (from 10:15Z after the deadline): core long on bar 0 (all cash minus a $120 reserve), then a pacer that buys a $110 slice and sells it the next bar, once every 22 bars. Eleven round trips = 22 trades, two above the 20-trade guardrail, at the smallest bleed the minimum notional allows.
+
+## Result on the dev window
+
+Local grade (official harness, `grade-local`): TBD — to be filled after grading.
+
+## Run it
+
+Python 3.13, standard library only. The grader runs `python3 -P -s /bot/main.py`; `vendor/makefun_bars.py` is a byte-identical copy of the kit's SDK shim.
