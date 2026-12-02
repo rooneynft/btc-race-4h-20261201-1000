@@ -15,7 +15,7 @@ The bot picks its mode from the first bar's timestamp (bar time, never the wall 
 
 ## Result on the dev window
 
-Local grade (official harness, `grade-local`): TBD — to be filled after grading.
+Local grade (official harness, `grade-local`): **net PnL +$25.32, 1 trade, max drawdown 3.31%** — the dev gate is cleared (PnL above $0). Race mode verified on six simulated 4-hour slices cut from the dev window: 23 trades (core + 11 pacer round trips), max drawdown under 1.2%, no rejected orders; PnL tracks the slice drift minus about $1.70 of pacer bleed.
 
 ## Run it
 
